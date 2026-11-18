@@ -510,9 +510,53 @@ class CheetahHopBackward(TrajectoryTask):
         super().__init__(cfg, env, expert_trajectories, **kwargs)
 
 
+_DATASET_CACHE: dict = {}
+
+
+class DemoTask(TrajectoryTask):
+    """Eval task that replays expert trajectories from the offline dataset (e.g. D4RL demos).
+
+    Each expert trajectory is the `achieved_goal` sequence of a successful dataset episode.
+    The env is reset so that the initial achieved goal equals the first expert goal
+    (`reset_to_goal`), and the policy is scored on tracking the whole trajectory
+    (success/goal_frac/W1 as in TrajectoryTask).
+    """
+
+    def __init__(self, cfg: Container, env: Env, n: int = 512, **kwargs):
+        from zilot.envs.dsets import get_dataset  # lazy import to avoid circulars
+
+        if cfg.get("dset", None) is None:
+            raise ValueError("DemoTask requires a dataset, e.g. `dset=minari`")
+        key = (cfg.env, str(cfg.dset))
+        if key not in _DATASET_CACHE:
+            _DATASET_CACHE[key] = get_dataset(cfg.dset, cfg, None)
+        dataset = _DATASET_CACHE[key]
+
+        zero = torch.zeros(3)
+        trajs = [
+            td["achieved_goal"].float()
+            for td in dataset
+            if bool(cfg.eval_metric(td["achieved_goal"][-1], zero) <= cfg.goal_success_threshold)
+        ]
+        if len(trajs) == 0:  # fall back to all episodes if none are successful
+            trajs = [td["achieved_goal"].float() for td in dataset]
+        max_goals = int(cfg.get("demo_max_goals", 64))
+        expert_trajectories = []
+        for traj in trajs[:n]:
+            m = min(max_goals, len(traj))
+            idx = torch.linspace(0, len(traj) - 1, m).round().long()
+            expert_trajectories.append(traj[idx])
+        # keep episode length at max_episode_length: ep_len = steps_per_goal * n_goals
+        kwargs.setdefault("steps_per_goal", cfg.max_episode_length / max_goals)
+        super().__init__(cfg, env, expert_trajectories, **kwargs)
+
+
 def make_task_from_env(name: str, cfg: DictConfig, env: Env) -> Task:
     if name == "goal":
         return GoalTask(cfg=cfg, env=env)
+    if "adroit" in cfg.env.lower():
+        if name == "demo":
+            return DemoTask(cfg=cfg, env=env)
     if "fetch" in cfg.env.lower():
         if name in ["S-sparse", "L-sparse", "U-sparse", "S-dense", "L-dense", "U-dense"]:
             return FixedTrajectoryTask(cfg=cfg, env=env, trajectory=name)

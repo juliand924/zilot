@@ -74,7 +74,7 @@ def main(cfg: Container) -> None:
 
     if cfg.job == "eval":
         logger.load_model(model, tag=cfg.load_tag)
-        metrics = evaluate(cfg, model, env, log_all=True)
+        metrics = evaluate(cfg, model, env, log_all=cfg.get("log_all", True))
         logger.log({"eval": metrics})
     else:
         train(cfg, model, env, logger)

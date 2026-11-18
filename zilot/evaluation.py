@@ -4,12 +4,12 @@ from typing import Any
 
 import numpy as np
 import torch
+import wandb
 from numcodecs import Blosc
 from omegaconf import Container, ListConfig
 from tqdm.auto import tqdm
 from zarr.storage import DirectoryStore
 
-import wandb
 import zilot.utils.dict_util as du
 import zilot.utils.stat_util as su
 from zilot.common.planning import Planner, make_planner_from_model
@@ -94,6 +94,7 @@ def _cat_vids(**kwargs):
 
 
 ENV_TASK = {
+    "adroit_relocate": ["goal", "demo"],
     "pointmaze_medium": ["goal", "path-sparse", "path-dense", "circle-sparse", "circle-dense"],
     "halfcheetah": [
         "frontflip",
@@ -122,7 +123,7 @@ def evaluate(cfg: Container, model: Model, env: Env, log_all: bool = False, step
     results = {}
 
     for t, p in evaluations:
-        scratch_dir = os.environ.get("LOCAL_SCRATCH", "/tmp")
+        scratch_dir = os.environ.get("LOCAL_SCRATCH", "./tmp")
         print(f"Using scratch dir: {scratch_dir}")
         path = tempfile.mkdtemp(suffix=".zarr", dir=scratch_dir)
 

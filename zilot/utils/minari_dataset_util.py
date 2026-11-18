@@ -13,26 +13,35 @@ def set_dataset_path(path: str):
     os.environ["MINARI_DATASETS_PATH"] = path
 
 
-def _cvt_to_td_dset(dset: minari.MinariDataset) -> list[TensorDict]:
+def _cvt_to_td_dset(dset: minari.MinariDataset, goal_transform=None) -> list[TensorDict]:
     tds = []
     for ep in tqdm(dset.iterate_episodes(), desc="Converting Minari Dataset", total=dset.total_episodes, unit="ep"):
+        observations = ep.observations
+        if isinstance(observations, dict):  # GoalEnv-style observations
+            obs = observations["observation"][:-1]
+            achieved_goal = observations["achieved_goal"][:-1]
+        else:  # flat observations (e.g. D4RL): generate the achieved goal from the obs, like GOAL_TRANSFORMS for fetch
+            if goal_transform is None:
+                raise ValueError("dataset has flat observations; need a `goal_transform` to generate `achieved_goal`")
+            obs = observations[:-1]
+            achieved_goal = goal_transform(torch.from_numpy(obs.copy())).numpy()
         tds.append(
             TensorDict(
                 dict(
-                    obs=torch.from_numpy(ep.observations["observation"][:-1]).float(),
-                    achieved_goal=torch.from_numpy(ep.observations["achieved_goal"][:-1]).float(),
+                    obs=torch.from_numpy(obs.copy()).float(),
+                    achieved_goal=torch.from_numpy(achieved_goal.copy()).float(),
                     action=torch.from_numpy(ep.actions).float(),
                     done=torch.from_numpy(ep.terminations).bool(),
                 ),
-                batch_size=ep.total_timesteps,
+                batch_size=len(ep),  # number of steps; minari>=0.5 EpisodeData has no `total_timesteps`
             )
         )
     return tds
 
 
-def get_dataset(minari_dset_name: str):
+def get_dataset(minari_dset_name: str, goal_transform=None):
     minari_dset = minari.load_dataset(minari_dset_name, download=True)
-    return _cvt_to_td_dset(minari_dset)
+    return _cvt_to_td_dset(minari_dset, goal_transform=goal_transform)
 
 
 if __name__ == "__main__":

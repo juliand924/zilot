@@ -78,6 +78,14 @@ gt_planner_success_threshold: ${goal_success_threshold}
 
 planners:
   # baselines
+  gt_pi:
+    _target_: zilot.common.planning.GTPi
+  gt_mpc:
+    _target_: zilot.common.planning.GTMPC
+  gt_gt_mpc:
+    _target_: zilot.common.planning.GTGTMPC
+  fb_goal:
+    _target_: zilot.common.planning.FB_Goal
   fb_er:
     _target_: zilot.common.planning.FB_ER
   fb_rer:
@@ -191,6 +199,7 @@ draw_plans: false
 record_traj: false
 render: ???
 zip_logs: false
+log_all: true  # job=eval: upload full eval zarr (obs/renders/plans) as wandb artifact; false keeps it local in LOCAL_SCRATCH only
 
 # architecture
 # 2-hot encodings
