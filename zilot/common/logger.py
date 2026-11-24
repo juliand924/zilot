@@ -10,10 +10,10 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import torch
+import wandb
 from matplotlib.figure import Figure
 from omegaconf import Container, OmegaConf
 
-import wandb
 import zilot.utils.dict_util as du
 from zilot.model import Model
 
@@ -164,6 +164,27 @@ class WandbLogger(Logger):
         state_dict = torch.load(fp, map_location=model.device)
         model.load_state_dict(state_dict)
         print(f"Loaded model {name}:{tag} ({os.path.basename(fp)})")
+
+    def load_checkpoint(self, model: Model, tag: str = "latest", name: str = None) -> int:
+        """Weights-only resume: load a logged model artifact and parse the step from its filename.
+
+        If the artifact does not exist (e.g. fresh seed), warn and return 0 -> train from scratch.
+        """
+        import re
+
+        name = name or self._wandb_model_name
+        tag = tag or "latest"
+        try:
+            fp = wandb.use_model(f"{name}:{tag}")
+        except Exception as e:
+            warnings.warn(f"Checkpoint {name}:{tag} not found ({e.__class__.__name__}); training from scratch")
+            return 0
+        state_dict = torch.load(fp, map_location=model.device)
+        model.load_state_dict(state_dict)
+        m = re.search(r"step=(\d+)", os.path.basename(fp))
+        step = int(m.group(1)) if m else 0
+        print(f"Loaded checkpoint {name}:{tag} ({os.path.basename(fp)}, step={step})")
+        return step
 
     @property
     def _wandb_dset_name(self) -> str:
