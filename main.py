@@ -77,6 +77,9 @@ def main(cfg: Container) -> None:
         metrics = evaluate(cfg, model, env, log_all=cfg.get("log_all", True))
         logger.log({"eval": metrics})
     else:
+        if cfg.get("load_tag", None) is not None:  # resume training from a checkpoint
+            cfg.start_step = logger.load_checkpoint(model, tag=cfg.load_tag, name=cfg.get("load_name", None))
+            print(f"Resuming training from step {cfg.start_step} (target steps={cfg.steps})")
         train(cfg, model, env, logger)
 
     logger.finish()

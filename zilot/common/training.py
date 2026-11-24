@@ -64,8 +64,9 @@ def offline(cfg: Container, model: Model, env: Env, logger: Logger) -> None:
     buffer = _make_buffer_from_dset(cfg, dataset)
     val_batch = _make_val_batch(cfg, env)
 
-    with tqdm(total=cfg.steps, desc="training") as pbar:
-        for i in range(cfg.steps):
+    start = cfg.get("start_step", 0)  # resume support: set from checkpoint via load_tag
+    with tqdm(total=cfg.steps, initial=start, desc="training") as pbar:
+        for i in range(start, cfg.steps):
             metrics = {}
             log_model = _is_step(i, cfg.log_model_freq, cfg.steps)
             rollout = _is_step(i, cfg.rollout_freq, cfg.steps) or log_model
@@ -160,10 +161,10 @@ def online(cfg: Container, model: Model, env: Env, logger: Logger) -> None:
         and (env.action_space.high == 1.0).all()
     ), "Action is assumed [-1, 1] in mbrl MPC planners"
 
-    i = 0
-    i_update = 0
+    i = cfg.get("start_step", 0)  # resume support: set from checkpoint via load_tag
+    i_update = i
     render = False
-    with tqdm(desc="training", total=cfg.steps) as pbar:
+    with tqdm(desc="training", total=cfg.steps, initial=i) as pbar:
         while i < cfg.steps:
             # ROLLOUT
             model.reset()
