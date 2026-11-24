@@ -96,6 +96,9 @@ def _cat_vids(**kwargs):
 ENV_TASK = {
     "adroit_relocate": ["goal", "demo"],
     "pointmaze_medium": ["goal", "path-sparse", "path-dense", "circle-sparse", "circle-dense"],
+    "antmaze_medium": ["goal", "path-sparse", "path-dense", "circle-sparse", "circle-dense"],
+    "antmaze_open": ["goal", "path-sparse", "path-dense", "circle-sparse", "circle-dense"],
+    "antmaze_umaze": ["goal", "path-sparse", "path-dense", "circle-sparse", "circle-dense"],
     "halfcheetah": [
         "frontflip",
         "frontflip-running",

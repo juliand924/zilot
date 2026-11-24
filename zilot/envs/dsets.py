@@ -7,7 +7,7 @@ from tqdm.auto import tqdm
 
 from zilot.common.buffer import EpisodicTensorDictReplayBuffer as Buffer
 from zilot.common.logger import Logger
-from zilot.envs import DSETS, GOAL_TRANSFORMS
+from zilot.envs import DSETS, GOAL_TRANSFORMS, OBS_TRANSFORMS
 from zilot.utils import awgcsl_data_util, minari_dataset_util
 
 
@@ -65,7 +65,11 @@ def get_dataset(dset: str | None, cfg, logger: Logger | None = None) -> list[Ten
     elif data_src == "minari":
         dset_args = DSETS[cfg.env][dset]
         # for datasets with flat observations (e.g. D4RL), generate achieved_goal from the obs like for fetch
-        return minari_dataset_util.get_dataset(*dset_args, goal_transform=GOAL_TRANSFORMS.get(cfg.env))
+        return minari_dataset_util.get_dataset(
+            *dset_args,
+            goal_transform=GOAL_TRANSFORMS.get(cfg.env),
+            obs_transform=OBS_TRANSFORMS.get(cfg.env),
+        )
     elif data_src == "custom":
         name = cfg.env + "-" + "-".join(dset.split("-")[1:])
         if logger is None:

@@ -8,12 +8,15 @@ from zilot.envs.gymnasium_mujoco import GOAL_TRANSFORMS as GOAL_TRANSFORMS_MJ
 from zilot.envs.gymnasium_mujoco import make_env as make_mujoco_env
 from zilot.envs.gymnasium_robotics import DSETS as DSETS_GR
 from zilot.envs.gymnasium_robotics import GOAL_TRANSFORMS as GOAL_TRANSFORMS_GR
+from zilot.envs.gymnasium_robotics import OBS_TRANSFORMS as OBS_TRANSFORMS_GR
 from zilot.envs.gymnasium_robotics import make_env as make_gr_env
 
 Env = Union[EnvMixin, GoalEnv]
 
 
 GOAL_TRANSFORMS = {**GOAL_TRANSFORMS_GR, **GOAL_TRANSFORMS_MJ}
+
+OBS_TRANSFORMS = {**OBS_TRANSFORMS_GR}
 
 DSETS = {**DSETS_GR, **DSETS_MJ}
 

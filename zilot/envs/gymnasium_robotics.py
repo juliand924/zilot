@@ -32,6 +32,90 @@ class MazeEnvWrapper(EnvMixin, gym.Wrapper):
         self.minari_dset_name = minari_dset_name
         self.env: MazeEnv
         self.is_ant = hasattr(self.env.unwrapped, "ant_env")
+        self.terminate_when_flipped = False
+        self.ant_stabilize = False
+        if self.is_ant:
+            self._torso_id = self._mujoco_env.model.body("torso").id
+            self.terminate_when_flipped = bool(cfg.get("terminate_when_flipped", True))
+            self.flip_upright_threshold = float(cfg.get("flip_upright_threshold", 0.0))
+            self.ant_stabilize = bool(cfg.get("ant_stabilize", True))
+            self.ant_stabilize_threshold = float(cfg.get("ant_stabilize_threshold", 0.5))
+            maze = self.env.unwrapped.maze
+            span = max(maze.map_width, maze.map_length) * maze.maze_size_scaling
+            fovy = np.deg2rad(self._mujoco_env.model.vis.global_.fovy)
+            self._mujoco_env.mujoco_renderer.default_cam_config = {
+                "distance": 1.1 * span / (2 * np.tan(fovy / 2)),
+                "azimuth": 90.0,
+                "elevation": -90.0,
+                "lookat": np.array([0.0, 0.0, 0.0]),
+            }
+            obs_space = self.observation_space["observation"]
+            self.observation_space = gym.spaces.Dict(
+                {
+                    "observation": gym.spaces.Box(
+                        -np.inf, np.inf, shape=(obs_space.shape[0] + 2,), dtype=obs_space.dtype
+                    ),
+                    "achieved_goal": self.observation_space["achieved_goal"],
+                    "desired_goal": self.observation_space["desired_goal"],
+                }
+            )
+
+    def _full_obs(self, obs):
+        if self.is_ant:
+            obs["observation"] = torch.cat([obs["achieved_goal"], obs["observation"]], dim=-1)
+        return obs
+
+    def reset(self, *args, **kwargs):
+        obs, info = self.env.reset(*args, **kwargs)
+        return self._full_obs(obs), info
+
+    def step(self, action, *args, **kwargs):
+        obs, reward, terminated, truncated, info = self.env.step(action, *args, **kwargs)
+        if self.ant_stabilize and self._stabilize():
+            # torso was tilted past the threshold and got snapped back to upright: recompute obs
+            info["stabilized"] = True
+            obs = self._recompute_obs()
+        if self.terminate_when_flipped and self._ant_is_flipped():
+            terminated = True
+            info["flipped"] = True
+        return self._full_obs(obs), reward, terminated, truncated, info
+
+    def _ant_is_flipped(self) -> bool:
+        xmat = self._mujoco_env.data.xmat[self._torso_id].reshape(3, 3)
+        return bool(xmat[2, 2] < self.flip_upright_threshold)
+
+    def _stabilize(self) -> bool:
+        """Snap the torso back to upright (keeping yaw) if it tilted past the threshold.
+
+        Returns True if the state was modified. Normal D4RL antmaze walking stays at
+        uprightness ~1.0, so this only fires during genuine flips.
+        """
+        mje = self._mujoco_env
+        xmat = mje.data.xmat[self._torso_id].reshape(3, 3)
+        if xmat[2, 2] >= self.ant_stabilize_threshold:
+            return False
+        yaw = np.arctan2(xmat[1, 0], xmat[0, 0])
+        c, s = np.cos(yaw), np.sin(yaw)
+        rot = np.array([[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]])
+        quat = np.empty(4)
+        mujoco.mju_mat2Quat(quat, rot.ravel())
+        qpos = mje.data.qpos.copy()
+        qpos[3:7] = quat
+        qvel = mje.data.qvel.copy()
+        qvel[3:6] = 0.0  # damp torso angular velocity
+        mje.set_state(qpos, qvel)
+        mujoco.mj_forward(mje.model, mje.data)
+        return True
+
+    def _recompute_obs(self):
+        mje = self._mujoco_env
+        x = mje._get_obs()
+        if isinstance(x, tuple):
+            obs, _ = x
+        else:
+            obs = x
+        obs_dict = self.env.unwrapped._get_obs(obs)
+        return obs_to_tensor(obs_dict)
 
     @property
     def _mujoco_env(self) -> MujocoEnv | PointMazeEnv | AntMazeEnv:
@@ -49,14 +133,18 @@ class MazeEnvWrapper(EnvMixin, gym.Wrapper):
         state = state.cpu().numpy()
         mje = self._mujoco_env
         mje.set_state(state[: mje.model.nq], state[mje.model.nq :])
-        # redo reset of MujocoEnv
-        obs, info = mje._get_obs()
+        # redo reset of MujocoEnv (AntEnv._get_obs returns a bare array, PointEnv._get_obs a tuple)
+        x = mje._get_obs()
+        if isinstance(x, tuple):
+            obs, info = x
+        else:
+            obs, info = x, {}
         # redo reset of MazeEnv
         obs_dict = self.env.unwrapped._get_obs(obs)
         info["success"] = bool(np.linalg.norm(obs_dict["achieved_goal"] - self.get_wrapper_attr("goal")) <= 0.45)
         # redo reset of TensorWrapper
         obs_dict = obs_to_tensor(obs_dict)
-        return obs_dict, info
+        return self._full_obs(obs_dict), info
 
     def reset_to_goal(self, goal: torch.Tensor) -> torch.Tensor:
         # update internal state of all wrappers
@@ -78,48 +166,52 @@ class MazeEnvWrapper(EnvMixin, gym.Wrapper):
         info["success"] = bool(np.linalg.norm(obs_dict["achieved_goal"] - self.get_wrapper_attr("goal")) <= 0.45)
         # redo reset of TensorWrapper
         obs_dict = obs_to_tensor(obs_dict)
-        return obs_dict, info
+        return self._full_obs(obs_dict), info
 
     """ VISUALIZATION """
 
     def draw_goals(self, points, colors=None):
+        viewer = self._mujoco_env.mujoco_renderer.viewer
+        if viewer is None:  # no render() call yet (e.g. render=False): nothing to draw on
+            return
         h = 0.3 if self.is_ant else 0.0
         points = torch.cat((points, torch.full((points.size(0), 1), h)), dim=1)
         points = points.cpu().numpy()
         colors = colors or [[0, 0, 1, 1]] * len(points)
-        viewer = self._mujoco_env.mujoco_renderer.viewer
         sz = 0.10 if self.is_ant else 0.05
         for p, c in zip(points, colors):
             viewer.add_marker(pos=p, type=2, size=[sz, sz, sz], rgba=c, label="")
 
     def clear_points(self):
-        del self._mujoco_env.mujoco_renderer.viewer._markers[:]
+        viewer = self._mujoco_env.mujoco_renderer.viewer
+        if viewer is None:
+            return
+        del viewer._markers[:]
+
+    def set_target(self, target: torch.Tensor):
+        # move the visual target site (and the env's internal goal) to `target`
+        u = self.env.unwrapped
+        u.goal = target.cpu().numpy()
+        u.update_target_site_pos()
 
     """ UTILS """
 
     def generate_target_goal(self) -> torch.Tensor:
-        return torch.from_numpy(self.env.generate_target_goal()).float()
+        # NOTE: gymnasium>=1.0 wrappers do not forward arbitrary attributes, so go through `unwrapped`
+        return torch.from_numpy(self.env.unwrapped.generate_target_goal()).float()
 
     """ PLOTTING """
 
     def plot_policy(self, ax, a, obs, goal):
         _to_np = lambda x: x.cpu().numpy()
-        states = _to_np(obs)
-        if self.is_ant:
-            states = states[..., 1:3]
-        else:
-            states = states[..., :2]
+        states = _to_np(obs)[..., :2]
         goal = _to_np(goal)
         actions = _to_np(a)
         plot_policy(states, goal.squeeze(0), actions, ax=ax, dt=0.01, width=0.01, alpha=0.5)
 
     def plot_values(self, ax, v, obs, goal):
         _to_np = lambda x: x.cpu().numpy()
-        states = _to_np(obs)
-        if self.is_ant:
-            states = states[..., 1:3]
-        else:
-            states = states[..., :2]
+        states = _to_np(obs)[..., :2]
         goal = _to_np(goal)
         values = _to_np(v)
         plot_value_function(states, goal.squeeze(0), values, ax=ax, alpha=0.5, s=0.5)
@@ -477,6 +569,22 @@ ENVS = {
             "step_size": 0.1,  # TODO: what is the max step size in maze?
         },
     },
+    "antmaze_umaze": {
+        "name": "AntMaze_UMaze-v4",  # no _Diverse_GR variant registered for umaze; reset_target samples any free cell
+        "kwargs": {
+            "reset_target": True,
+            "continuing_task": False,
+        },
+        "wrapper": MazeEnvWrapper,
+        "cfg_changes": {
+            "goal_success_threshold": 0.45,  # as used in gymnasium_robotics MazeEnv.compute_terminated
+            "eval_metric": "${tf:l2_norm}",
+            "max_episode_length": 700,
+            "discount": 0.9975,
+            "step_size": 0.1,
+            "horizon": 64,
+        },
+    },
     "fetch_reach": {
         "name": "FetchReach-v4",
         "wrapper": FetchEnvWrapper,
@@ -542,8 +650,9 @@ ENVS = {
 
 GOAL_TRANSFORMS = {
     "pointmaze_medium": lambda x: x[..., :2],
-    "antmaze_medium": lambda x: x[..., 1:3],
-    "antmaze_open": lambda x: x[..., 1:3],
+    "antmaze_medium": lambda x: x[..., :2],
+    "antmaze_open": lambda x: x[..., :2],
+    "antmaze_umaze": lambda x: x[..., :2],
     "fetch_reach": lambda x: x[..., :3],
     "fetch_push": lambda x: x[..., 3:6],
     "fetch_slide": lambda x: x[..., 3:6],
@@ -555,10 +664,25 @@ GOAL_TRANSFORMS = {
 }
 
 
+# reconstruct the full flat observation from dict-style (observation, achieved_goal) maze observations:
+# for the ant, xy is only in achieved_goal, so prepend it -> 29-dim obs with xy at [0:2] (matches MazeEnvWrapper)
+OBS_TRANSFORMS = {
+    "antmaze_medium": lambda obs, achieved_goal: np.concatenate([achieved_goal, obs], axis=-1),
+    "antmaze_open": lambda obs, achieved_goal: np.concatenate([achieved_goal, obs], axis=-1),
+    "antmaze_umaze": lambda obs, achieved_goal: np.concatenate([achieved_goal, obs], axis=-1),
+}
+
+
 DSETS = {
-    "pointmaze_medium": {"minari": ("pointmaze-medium-v2",)},
+    "pointmaze_medium": {"minari": ("D4RL/pointmaze/medium-v2",)},
     "antmaze_open": {},
-    "antmaze_medium": {"minari": ("antmaze-medium-diverse-v1",)},
+    "antmaze_umaze": {
+        "minari": ("D4RL/antmaze/umaze-diverse-v1",),
+    },
+    "antmaze_medium": {
+        "minari": ("D4RL/antmaze/medium-diverse-v1",),
+        "minari-play": ("D4RL/antmaze/medium-play-v1",),
+    },
     "fetch_push": {
         "awgcsl-all": ("FetchPush", "all"),
         "awgcsl-random": ("FetchPush", "random"),

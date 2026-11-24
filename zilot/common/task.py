@@ -161,7 +161,7 @@ class TrajectoryTask(Task):
             self.env.get_wrapper_attr("set_target")(p)
         except Exception as e:
             warnings.warn(f"Failed to move target out of the way: {e}")
-        # NOTE: we do not terminate early, since W1 might decrease for next few steps if goal_success_threshold is high
+        done = done or bool(info.get("flipped", False))
         return obs, reward, done, done, info
 
     def _compute_stats(self) -> float:
@@ -293,42 +293,115 @@ class FixedTrajectoryTask(TrajectoryTask):
         super().__init__(cfg, env, expert_trajectories, **kwargs)
 
 
-class MazeCircleTask(TrajectoryTask):
-    circle = np.array(
-        [
-            [-2.5, -2.5],
-            [-0.5, -2.5],
-            [-0.5, -1.5],
-            [0.5, -1.5],
-            [0.5, 0.5],
-            [-1.5, 0.5],
-            [-1.5, -0.5],
-            [-2.5, -0.5],
-            [-2.5, -2.5],
-        ]
-    )
-    path = np.array(
-        [
-            [-2.5, 2.5],
-            [-1.5, 1.5],
-            [-1.5, 0.5],
-            [0.5, 0.5],
-            [0.5, -0.5],
-            [2.5, -0.5],
-            [2.5, -2.5],
-            [1.5, -2.5],
-        ]
-    )
+def _circle(center, radius, n=12) -> np.ndarray:
+    t = np.linspace(0, 2 * np.pi, n + 1)
+    return np.stack([center[0] + radius * np.cos(t), center[1] + radius * np.sin(t)], axis=1)
 
+
+# maze trajectories in continuous xy coordinates, per env (cell centers of the free maze cells)
+MAZE_TRAJECTORIES = {
+    "pointmaze_medium": {
+        "circle": np.array(
+            [
+                [-2.5, -2.5],
+                [-0.5, -2.5],
+                [-0.5, -1.5],
+                [0.5, -1.5],
+                [0.5, 0.5],
+                [-1.5, 0.5],
+                [-1.5, -0.5],
+                [-2.5, -0.5],
+                [-2.5, -2.5],
+            ]
+        ),
+        "path": np.array(
+            [
+                [-2.5, 2.5],
+                [-1.5, 1.5],
+                [-1.5, 0.5],
+                [0.5, 0.5],
+                [0.5, -0.5],
+                [2.5, -0.5],
+                [2.5, -2.5],
+                [1.5, -2.5],
+            ]
+        ),
+    },
+    # MEDIUM_MAZE_DIVERSE_GR (8x8 cells, size 4, centered at origin): free cell centers at x,y in {-14,...,14}
+    "antmaze_medium": {
+        # circle inside the free 2x2 block at the top-left (cells around x in [-12,-4], y in [4,12])
+        "circle": _circle((-8.0, 8.0), 2.0),
+        # snake through the corridors from the top-left reset cell (-10,10) to the bottom-right goal cell (6,-10)
+        "path": np.array(
+            [
+                [-10, 10],
+                [-10, 6],
+                [-6, 6],
+                [-6, 2],
+                [-2, 2],
+                [2, 2],
+                [2, -2],
+                [6, -2],
+                [10, -2],
+                [10, -6],
+                [10, -10],
+                [6, -10],
+            ]
+        ),
+    },
+    # OPEN map (7x5 cells, size 4): free interior x in [-10,10], y in [-6,6]
+    "antmaze_open": {
+        "circle": _circle((0.0, 0.0), 5.0, n=16),
+        "path": np.array(
+            [
+                [-8, -4],
+                [-8, 4],
+                [8, 4],
+                [8, -4],
+            ]
+        ),
+    },
+    # U map (5x5 cells, size 4, centered at origin): free cells form a ring at x in {-4,0,4}, y in {-4,0,4}
+    # (left column x=-4, bottom row y=-4, right column x=4, top row y=4)
+    "antmaze_umaze": {
+        # ring around the U (the free cells form a loop)
+        "circle": np.array(
+            [
+                [-4, 4],
+                [0, 4],
+                [4, 4],
+                [4, 0],
+                [4, -4],
+                [0, -4],
+                [-4, -4],
+                [-4, 0],
+                [-4, 4],
+            ]
+        ),
+        # U shape: top-left -> down the left column -> bottom row -> up the right column -> top-right
+        "path": np.array(
+            [
+                [-4, 4],
+                [-4, 0],
+                [-4, -4],
+                [0, -4],
+                [4, -4],
+                [4, 0],
+                [4, 4],
+            ]
+        ),
+    },
+}
+
+
+class MazeCircleTask(TrajectoryTask):
     def __init__(self, cfg: Container, env: Env, n: int = 512, trajectory: str = "path-sparse", **kwargs):
         traj, kind = trajectory.split("-")
 
-        if traj == "circle":
-            c = self.circle.copy()
-        elif traj == "path":
-            c = self.path.copy()
-        else:
-            raise ValueError(f"Invalid trajectory: {trajectory}")
+        try:
+            c = MAZE_TRAJECTORIES[cfg.env][traj].copy()
+        except KeyError:
+            raise ValueError(f"Invalid trajectory: {trajectory} for env {cfg.env}")
 
         if kind == "dense":
             stride = 12
