@@ -133,20 +133,31 @@ env -u EGL_PLATFORM MUJOCO_GL=glfw PYGLFW_LIBRARY_VARIANT=wayland EGL_PLATFORM=w
 ```
 ### Evaluation 
 ```sh
-env -u EGL_PLATFORM MUJOCO_GL=glfw PYGLFW_LIBRARY_VARIANT=wayland EGL_PLATFORM=wayland   python3 main.py job=eval env_task=antmaze_umaze-goal planner=[pi,mpc,zilot_cls] num_rollouts=20 seed=5 horizon=16 name=test_umaze_planners_seed_5_horizon_16
-env -u EGL_PLATFORM MUJOCO_GL=glfw PYGLFW_LIBRARY_VARIANT=wayland EGL_PLATFORM=wayland   python3 main.py job=eval env_task=antmaze_umaze-goal planner=[pi,mpc,zilot_cls] num_rollouts=20 seed=5 horizon=32 name=test_umaze_planners_seed_5_horizon_32
-env -u EGL_PLATFORM MUJOCO_GL=glfw PYGLFW_LIBRARY_VARIANT=wayland EGL_PLATFORM=wayland   python3 main.py job=eval env_task=antmaze_umaze-goal planner=[pi,mpc,zilot_cls] num_rollouts=20 seed=5 horizon=64 name=test_umaze_planners_seed_5_horizon_64
+env -u EGL_PLATFORM MUJOCO_GL=glfw PYGLFW_LIBRARY_VARIANT=wayland EGL_PLATFORM=wayland   python3 main.py job=eval env_task=antmaze_umaze-goal planner=[pi,mpc,zilot_cls] num_rollouts=20 seed=5 horizon=16 name=test_umaze_planners_seed_5_horizon_16 render=False ant_stabilize=True
+env -u EGL_PLATFORM MUJOCO_GL=glfw PYGLFW_LIBRARY_VARIANT=wayland EGL_PLATFORM=wayland   python3 main.py job=eval env_task=antmaze_umaze-goal planner=[pi,mpc,zilot_cls] num_rollouts=20 seed=5 horizon=32 name=test_umaze_planners_seed_5_horizon_32 render=False ant_stabilize=True
+env -u EGL_PLATFORM MUJOCO_GL=glfw PYGLFW_LIBRARY_VARIANT=wayland EGL_PLATFORM=wayland   python3 main.py job=eval env_task=antmaze_umaze-goal planner=[pi,mpc,zilot_cls] num_rollouts=20 seed=5 horizon=64 name=test_umaze_planners_seed_5_horizon_64 render=False ant_stabilize=True
+
+env -u EGL_PLATFORM MUJOCO_GL=glfw PYGLFW_LIBRARY_VARIANT=wayland EGL_PLATFORM=wayland   python3 main.py job=eval env_task=antmaze_umaze-goal planner=[zilot,zilot_h] num_rollouts=20 seed=5 horizon=16 name=test_umaze_zilot_seed_5_horizon_16 render=False ant_stabilize=True
+env -u EGL_PLATFORM MUJOCO_GL=glfw PYGLFW_LIBRARY_VARIANT=wayland EGL_PLATFORM=wayland   python3 main.py job=eval env_task=antmaze_umaze-goal planner=[zilot,zilot_h] num_rollouts=20 seed=5 horizon=32 name=test_umaze_zilot_seed_5_horizon_32 render=False ant_stabilize=True
+env -u EGL_PLATFORM MUJOCO_GL=glfw PYGLFW_LIBRARY_VARIANT=wayland EGL_PLATFORM=wayland   python3 main.py job=eval env_task=antmaze_umaze-goal planner=[zilot,zilot_h] num_rollouts=20 seed=5 horizon=64 name=test_umaze_zilot_seed_5_horizon_64 render=False ant_stabilize=True
 
 
-env -u EGL_PLATFORM MUJOCO_GL=glfw PYGLFW_LIBRARY_VARIANT=wayland EGL_PLATFORM=wayland   python3 main.py job=eval env_task=antmaze_umaze-goal planner=[pi,mpc,zilot_cls] num_rollouts=20 seed=6 horizon=16 name=test_umaze_planners_seed_6_horizon_16
-env -u EGL_PLATFORM MUJOCO_GL=glfw PYGLFW_LIBRARY_VARIANT=wayland EGL_PLATFORM=wayland   python3 main.py job=eval env_task=antmaze_umaze-goal planner=[pi,mpc,zilot_cls] num_rollouts=20 seed=6 horizon=32 name=test_umaze_planners_seed_6_horizon_32
-env -u EGL_PLATFORM MUJOCO_GL=glfw PYGLFW_LIBRARY_VARIANT=wayland EGL_PLATFORM=wayland   python3 main.py job=eval env_task=antmaze_umaze-goal planner=[pi,mpc,zilot_cls] num_rollouts=20 seed=6 horizon=64 name=test_umaze_planners_seed_6_horizon_64
+env -u EGL_PLATFORM MUJOCO_GL=glfw PYGLFW_LIBRARY_VARIANT=wayland EGL_PLATFORM=wayland   python3 main.py job=eval env_task=antmaze_umaze-goal planner=[pi,mpc,zilot_cls] num_rollouts=20 seed=6 horizon=16 name=test_umaze_planners_seed_6_horizon_16 render=False ant_stabilize=True
+env -u EGL_PLATFORM MUJOCO_GL=glfw PYGLFW_LIBRARY_VARIANT=wayland EGL_PLATFORM=wayland   python3 main.py job=eval env_task=antmaze_umaze-goal planner=[pi,mpc,zilot_cls] num_rollouts=20 seed=6 horizon=32 name=test_umaze_planners_seed_6_horizon_32 render=False ant_stabilize=True
+env -u EGL_PLATFORM MUJOCO_GL=glfw PYGLFW_LIBRARY_VARIANT=wayland EGL_PLATFORM=wayland   python3 main.py job=eval env_task=antmaze_umaze-goal planner=[pi,mpc,zilot_cls] num_rollouts=20 seed=6 horizon=64 name=test_umaze_planners_seed_6_horizon_64 render=False ant_stabilize=True
 
+env -u EGL_PLATFORM MUJOCO_GL=glfw PYGLFW_LIBRARY_VARIANT=wayland EGL_PLATFORM=wayland   python3 main.py job=eval env_task=antmaze_umaze-goal planner=[zilot,zilot_h] num_rollouts=20 seed=6 horizon=16 name=test_umaze_zilot_seed_6_horizon_16 render=False ant_stabilize=True
+env -u EGL_PLATFORM MUJOCO_GL=glfw PYGLFW_LIBRARY_VARIANT=wayland EGL_PLATFORM=wayland   python3 main.py job=eval env_task=antmaze_umaze-goal planner=[zilot,zilot_h] num_rollouts=20 seed=6 horizon=32 name=test_umaze_zilot_seed_6_horizon_32 render=False ant_stabilize=True
+env -u EGL_PLATFORM MUJOCO_GL=glfw PYGLFW_LIBRARY_VARIANT=wayland EGL_PLATFORM=wayland   python3 main.py job=eval env_task=antmaze_umaze-goal planner=[zilot,zilot_h] num_rollouts=20 seed=6 horizon=64 name=test_umaze_zilot_seed_6_horizon_64 render=False ant_stabilize=True
 
-env -u EGL_PLATFORM MUJOCO_GL=glfw PYGLFW_LIBRARY_VARIANT=wayland EGL_PLATFORM=wayland   python3 main.py job=eval env_task=antmaze_umaze-goal planner=[pi,mpc,zilot_cls] num_rollouts=20 seed=7 horizon=16 name=test_umaze_planners_seed_7_horizon_16
-env -u EGL_PLATFORM MUJOCO_GL=glfw PYGLFW_LIBRARY_VARIANT=wayland EGL_PLATFORM=wayland   python3 main.py job=eval env_task=antmaze_umaze-goal planner=[pi,mpc,zilot_cls] num_rollouts=20 seed=7 horizon=32 name=test_umaze_planners_seed_7_horizon_32
-env -u EGL_PLATFORM MUJOCO_GL=glfw PYGLFW_LIBRARY_VARIANT=wayland EGL_PLATFORM=wayland   python3 main.py job=eval env_task=antmaze_umaze-goal planner=[pi,mpc,zilot_cls] num_rollouts=20 seed=7 horizon=64 name=test_umaze_planners_seed_7_horizon_64
+env -u EGL_PLATFORM MUJOCO_GL=glfw PYGLFW_LIBRARY_VARIANT=wayland EGL_PLATFORM=wayland   python3 main.py job=eval env_task=antmaze_umaze-goal planner=[pi,mpc,zilot_cls] num_rollouts=20 seed=7 horizon=16 name=test_umaze_planners_seed_7_horizon_16 render=False ant_stabilize=True
+env -u EGL_PLATFORM MUJOCO_GL=glfw PYGLFW_LIBRARY_VARIANT=wayland EGL_PLATFORM=wayland   python3 main.py job=eval env_task=antmaze_umaze-goal planner=[pi,mpc,zilot_cls] num_rollouts=20 seed=7 horizon=32 name=test_umaze_planners_seed_7_horizon_32 render=False ant_stabilize=True
+env -u EGL_PLATFORM MUJOCO_GL=glfw PYGLFW_LIBRARY_VARIANT=wayland EGL_PLATFORM=wayland   python3 main.py job=eval env_task=antmaze_umaze-goal planner=[pi,mpc,zilot_cls] num_rollouts=20 seed=7 horizon=64 name=test_umaze_planners_seed_7_horizon_64 render=False ant_stabilize=True
+
+env -u EGL_PLATFORM MUJOCO_GL=glfw PYGLFW_LIBRARY_VARIANT=wayland EGL_PLATFORM=wayland   python3 main.py job=eval env_task=antmaze_umaze-goal planner=[zilot,zilot_h] num_rollouts=20 seed=7 horizon=16 name=test_umaze_zilot_seed_7_horizon_16 render=False ant_stabilize=True
+env -u EGL_PLATFORM MUJOCO_GL=glfw PYGLFW_LIBRARY_VARIANT=wayland EGL_PLATFORM=wayland   python3 main.py job=eval env_task=antmaze_umaze-goal planner=[zilot,zilot_h] num_rollouts=20 seed=7 horizon=32 name=test_umaze_zilot_seed_7_horizon_32 render=False ant_stabilize=True
+env -u EGL_PLATFORM MUJOCO_GL=glfw PYGLFW_LIBRARY_VARIANT=wayland EGL_PLATFORM=wayland   python3 main.py job=eval env_task=antmaze_umaze-goal planner=[zilot,zilot_h] num_rollouts=20 seed=7 horizon=64 name=test_umaze_zilot_seed_7_horizon_64 render=False ant_stabilize=True
 ```
-
+Note: In these evaluation experiment the an_stabilize was set to true, because otherwise the ant nearly never reach the goal because it was laying on their back and could't get back up.
 # License
 This codebase is released under the MIT license. Some parts of the codebase were adapted from other codebases. A comment was added to the code where this is the case. Those parts are governed by their respective licenses.
