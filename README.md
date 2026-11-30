@@ -122,5 +122,31 @@ wandb sweep cfg/sweeps/B.yaml
 wandb agent <SWEEP_ID>
 ```
 
+## Ant-UMAZE environment training and evaluation
+The following training and evaluation commands were used for evaluating the ant maze environment. Note it was run on an AMD XT7900 graphics card and arch linux as OS. Therefore, the commands can look a bit different in terms of the set `env` variables.
+
+### Training
+```sh
+env -u EGL_PLATFORM MUJOCO_GL=glfw PYGLFW_LIBRARY_VARIANT=wayland EGL_PLATFORM=wayland python3 main.py job=train env=antmaze_umaze dset=minari steps=1_500_000 seed=5 name=am-umaze log_model_freq=500_000
+env -u EGL_PLATFORM MUJOCO_GL=glfw PYGLFW_LIBRARY_VARIANT=wayland EGL_PLATFORM=wayland python3 main.py job=train env=antmaze_umaze dset=minari steps=1_500_000 seed=6 name=am-umaze log_model_freq=500_000
+env -u EGL_PLATFORM MUJOCO_GL=glfw PYGLFW_LIBRARY_VARIANT=wayland EGL_PLATFORM=wayland python3 main.py job=train env=antmaze_umaze dset=minari steps=1_500_000 seed=7 name=am-umaze log_model_freq=500_000
+```
+### Evaluation 
+```sh
+env -u EGL_PLATFORM MUJOCO_GL=glfw PYGLFW_LIBRARY_VARIANT=wayland EGL_PLATFORM=wayland   python3 main.py job=eval env_task=antmaze_umaze-goal planner=[pi,mpc,zilot_cls] num_rollouts=20 seed=5 horizon=16 name=test_umaze_planners_seed_5_horizon_16
+env -u EGL_PLATFORM MUJOCO_GL=glfw PYGLFW_LIBRARY_VARIANT=wayland EGL_PLATFORM=wayland   python3 main.py job=eval env_task=antmaze_umaze-goal planner=[pi,mpc,zilot_cls] num_rollouts=20 seed=5 horizon=32 name=test_umaze_planners_seed_5_horizon_32
+env -u EGL_PLATFORM MUJOCO_GL=glfw PYGLFW_LIBRARY_VARIANT=wayland EGL_PLATFORM=wayland   python3 main.py job=eval env_task=antmaze_umaze-goal planner=[pi,mpc,zilot_cls] num_rollouts=20 seed=5 horizon=64 name=test_umaze_planners_seed_5_horizon_64
+
+
+env -u EGL_PLATFORM MUJOCO_GL=glfw PYGLFW_LIBRARY_VARIANT=wayland EGL_PLATFORM=wayland   python3 main.py job=eval env_task=antmaze_umaze-goal planner=[pi,mpc,zilot_cls] num_rollouts=20 seed=6 horizon=16 name=test_umaze_planners_seed_6_horizon_16
+env -u EGL_PLATFORM MUJOCO_GL=glfw PYGLFW_LIBRARY_VARIANT=wayland EGL_PLATFORM=wayland   python3 main.py job=eval env_task=antmaze_umaze-goal planner=[pi,mpc,zilot_cls] num_rollouts=20 seed=6 horizon=32 name=test_umaze_planners_seed_6_horizon_32
+env -u EGL_PLATFORM MUJOCO_GL=glfw PYGLFW_LIBRARY_VARIANT=wayland EGL_PLATFORM=wayland   python3 main.py job=eval env_task=antmaze_umaze-goal planner=[pi,mpc,zilot_cls] num_rollouts=20 seed=6 horizon=64 name=test_umaze_planners_seed_6_horizon_64
+
+
+env -u EGL_PLATFORM MUJOCO_GL=glfw PYGLFW_LIBRARY_VARIANT=wayland EGL_PLATFORM=wayland   python3 main.py job=eval env_task=antmaze_umaze-goal planner=[pi,mpc,zilot_cls] num_rollouts=20 seed=7 horizon=16 name=test_umaze_planners_seed_7_horizon_16
+env -u EGL_PLATFORM MUJOCO_GL=glfw PYGLFW_LIBRARY_VARIANT=wayland EGL_PLATFORM=wayland   python3 main.py job=eval env_task=antmaze_umaze-goal planner=[pi,mpc,zilot_cls] num_rollouts=20 seed=7 horizon=32 name=test_umaze_planners_seed_7_horizon_32
+env -u EGL_PLATFORM MUJOCO_GL=glfw PYGLFW_LIBRARY_VARIANT=wayland EGL_PLATFORM=wayland   python3 main.py job=eval env_task=antmaze_umaze-goal planner=[pi,mpc,zilot_cls] num_rollouts=20 seed=7 horizon=64 name=test_umaze_planners_seed_7_horizon_64
+```
+
 # License
 This codebase is released under the MIT license. Some parts of the codebase were adapted from other codebases. A comment was added to the code where this is the case. Those parts are governed by their respective licenses.
