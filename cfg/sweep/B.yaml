@@ -42,6 +42,11 @@ parameters:  # see: https://docs.wandb.ai/guides/sweeps/sweep-config-keys
       - pointmaze_medium-circle-dense
       - pointmaze_medium-circle-sparse
       - pointmaze_medium-goal
+      - antmaze_medium-path-dense
+      - antmaze_medium-path-sparse
+      - antmaze_medium-circle-dense
+      - antmaze_medium-circle-sparse
+      - antmaze_medium-goal
   planner:
     values: 
       - pi

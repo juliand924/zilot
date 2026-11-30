@@ -109,7 +109,6 @@ planners:
       _target_: zilot.common.objectives.ZILOT
       eps: 0.02
       iters: 500
-      tol: 1e-3  # early-stop sinkhorn once the b-marginal converges; cuts ~20x iterations at eps=0.02
       tau_a: 1.0
       tau_b: 1.0
   zilot_h:
@@ -119,7 +118,6 @@ planners:
       _target_: zilot.common.objectives.ZILOTh
       eps: 0.02
       iters: 500
-      tol: 1e-3
       tau_a: 1.0
       tau_b: 1.0
   zilot_cls:
@@ -139,7 +137,6 @@ planners:
       _target_: zilot.common.objectives.ZILOT
       eps: 0.02
       iters: 500
-      tol: 1e-3
       tau_a: 1.0
       tau_b: 0.5
 
@@ -163,10 +160,10 @@ goal_success_threshold: ???
 eval_metric: ???
 max_episode_length: ???
 step_size: ???
-terminate_when_flipped: true  # antmaze: end the episode when the ant is past horizontal (on its back)
-flip_upright_threshold: 0.0  # torso up-axis z-component below this counts as flipped (1=upright, <0=on back)
-ant_stabilize: true  # antmaze: snap torso back upright (keep yaw) instead of letting it flip
-ant_stabilize_threshold: 0.5  # uprightness (torso z-axis z-component) below this triggers the snap; D4RL walking stays ~1.0
+terminate_when_flipped: false 
+flip_upright_threshold: 0.0
+ant_stabilize: false
+ant_stabilize_threshold: 0.5
 
 # training
 steps: 1_000_000
