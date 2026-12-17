@@ -7,7 +7,7 @@ from tqdm.auto import tqdm
 
 from zilot.common.buffer import EpisodicTensorDictReplayBuffer as Buffer
 from zilot.common.logger import Logger
-from zilot.envs import DSETS, GOAL_TRANSFORMS, OBS_TRANSFORMS
+from zilot.envs import DSETS, GOAL_TRANSFORMS, OBS_TRANSFORMS, get_goal_transform, goal_vel_on
 from zilot.utils import awgcsl_data_util, minari_dataset_util
 
 
@@ -34,7 +34,7 @@ def _load_custom_dset(cfg, logger: Logger, name: str) -> list[TensorDict]:
     dset = logger.load_dset(name)
     sz = dset["obs"].shape[0]
     beg = 0
-    gtf = GOAL_TRANSFORMS.get(cfg.env, None)
+    gtf = get_goal_transform(cfg)
     with tqdm(total=sz, desc="converting custom dataset") as pbar:
         while beg < sz:
             end = np.where(dset["episode"] == dset["episode"][beg])[0].max() + 1
@@ -61,7 +61,11 @@ def get_dataset(dset: str | None, cfg, logger: Logger | None = None) -> list[Ten
     data_src = dset.split("-")[0]
     if data_src == "awgcsl":
         dset_args = DSETS[cfg.env][dset]
-        return awgcsl_data_util.get_dataset(*dset_args)
+        tds = awgcsl_data_util.get_dataset(*dset_args)
+        if goal_vel_on(cfg):
+            for td in tds:
+                td["achieved_goal"] = get_goal_transform(cfg)(td["obs"])
+        return tds
     elif data_src == "minari":
         dset_args = DSETS[cfg.env][dset]
         # for datasets with flat observations (e.g. D4RL), generate achieved_goal from the obs like for fetch

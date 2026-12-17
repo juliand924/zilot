@@ -10,7 +10,7 @@ from tqdm.auto import tqdm
 
 from zilot.common.buffer import GoalCondBuffer, add_done_masks
 from zilot.common.logger import Logger
-from zilot.envs import Env
+from zilot.envs import Env, get_goal_transform, goal_vel_on
 from zilot.envs.dsets import get_dataset, log_custom_dset
 from zilot.evaluation import evaluate
 from zilot.model import Model
@@ -53,6 +53,8 @@ def _make_val_batch(cfg: Container, env: Env) -> TensorDict:
     ep_lens = np.array([ep_len + rng.integers(0, cfg.max_episode_length)] * b, dtype=int)
     ep_batches = generate_random_exploration_dataset(env, seed=cfg.seed, episode_lengths=ep_lens)
     val_batch = torch.stack([b[-ep_len:] for b in ep_batches], dim=1)  # Float[Tensor, "ep_len b *"]
+    if goal_vel_on(cfg):
+        val_batch["achieved_goal"] = get_goal_transform(cfg)(val_batch["obs"])
     # Take the last achieved goal as the goal
     val_batch["goal"] = val_batch["achieved_goal"][-1].clone().expand_as(val_batch["achieved_goal"])
     val_batch = add_done_masks(val_batch)

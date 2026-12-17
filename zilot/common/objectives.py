@@ -7,7 +7,8 @@ from omegaconf import Container
 
 import zilot.types as ty
 import zilot.utils.ot_util as ot_util
-from zilot.envs import GOAL_TRANSFORMS
+from zilot.envs import get_goal_transform, goal_space_metric
+from zilot.envs.gymnasium_robotics import fetch_cube_speed
 from zilot.model import Model
 from zilot.model.util import rollout_fwd, rollout_fwd_z0
 from zilot.utils.torch_util import append_single, prepend, prepend_single
@@ -50,6 +51,7 @@ class Classifier(torch.nn.Module):
 
 class Objective(abc.ABC):
     _needs = []
+    goal_gate: bool = True  # False while the cube is too fast to switch goals
 
     def reset(self, zg: ty.Latent):
         pass
@@ -88,6 +90,7 @@ class SequentialMyopicMPC(Objective):
         if kind == "default_cls":
             self._needs.extend("Cls")
         self.kind = kind
+        self.vel_gate = cfg.get("goal_vel_gate", False) and cfg.available.get("Dec", False)
         self.zg = None
         self.z = None
         self.idx = 0
@@ -98,8 +101,14 @@ class SequentialMyopicMPC(Objective):
 
     def step(self, z: ty.Latent):
         self.z = z
-        while self.idx < self.zg.size(0) - 1 and self.cls(z, self.zg[self.idx]).item():
+        while self.idx < self.zg.size(0) - 1 and self.goal_gate and self.cls(z, self.zg[self.idx]).item():
             self.idx += 1
+
+    def _imagined_cls(self, zs: ty.Latent, zg: ty.GLatent):
+        done = self.cls(zs, zg)
+        if self.vel_gate:
+            done = done & (fetch_cube_speed(self.model.Dec(zs)) <= self.cfg.goal_vmax)
+        return done
 
     def _default_cls(self, zs: ty.Latent, zg: ty.GLatent):
         B, H = zs.size(0), zs.size(1)
@@ -122,7 +131,7 @@ class SequentialMyopicMPC(Objective):
         B, H = zs.size(0), zs.size(1)
         bootstrap = self.model.V(zs[..., -1, :], zg)
         immediate_rewards = torch.full((B, H - 1), -1.0, device=bootstrap.device, dtype=bootstrap.dtype)
-        mask = ~self.cls(zs, zg).cummax(dim=-1).values
+        mask = ~self._imagined_cls(zs, zg).cummax(dim=-1).values
         v = mask.float() * torch.cat([immediate_rewards, bootstrap.unsqueeze(-1)], dim=-1)
         value = v.sum(dim=-1)
         log = dict()
@@ -135,7 +144,7 @@ class SequentialMyopicMPC(Objective):
     def _uniform(self, zs: ty.Latent, zg: ty.GLatent):
         B = zs.size(0)
         v = self.model.V(zs, zg)
-        mask = (~self.cls(zs, zg).cummax(dim=-1).values).float()
+        mask = (~self._imagined_cls(zs, zg).cummax(dim=-1).values).float()
         weights = mask / mask.sum(dim=-1, keepdim=True)  # coupling is product measure of uniform
         v = v * weights
         value = v.sum(dim=-1)
@@ -230,7 +239,8 @@ class ZILOTh(Objective):
         self.model = model
         self.ot_kwargs = ot_kwargs
 
-        self.gtf = GOAL_TRANSFORMS[cfg.env]
+        self.gtf = get_goal_transform(cfg)
+        self.gmetric = goal_space_metric(cfg)
 
     def reset(self, g: ty.GLatent):
         assert g.dim() == 2
@@ -244,7 +254,7 @@ class ZILOTh(Objective):
         g = self.model.DecG(g)
         s = self.gtf(self.model.Dec(s))
         # NOTE: rescale by step size so that the scale of the cost is similar to ZILOT ==> can reuse OT hparams
-        return self.cfg.eval_metric(s, g) / self.cfg.step_size
+        return self.gmetric(s, g) / self.cfg.step_size
 
     def step(self, s: ty.Latent):
         self.s = append_single(self.s, s)

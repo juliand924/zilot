@@ -673,6 +673,35 @@ OBS_TRANSFORMS = {
 }
 
 
+# Goal 3: cube velocity from the fetch observation
+#   - obs[14:17] is the cube velocity relative to the gripper
+#   - obs[20:23] the gripper velocity
+#   - both are multiplied by dt (0.04)
+
+def fetch_cube_pos(x: torch.Tensor) -> torch.Tensor:
+    return x[..., 3:6]
+
+
+def fetch_cube_vel(x: torch.Tensor) -> torch.Tensor:
+    return (x[..., 14:17] + x[..., 20:23]) / 0.04
+
+
+def fetch_cube_speed(x: torch.Tensor) -> torch.Tensor:
+    return fetch_cube_vel(x).norm(dim=-1)
+
+
+def make_fetch_vel_goal_transform(scale: float, flag: bool = False):
+    """obs -> (p_cube, scale * v_cube), with an extra 1 ("velocity specified") if flag"""
+
+    def gtf(x):
+        parts = [fetch_cube_pos(x), scale * fetch_cube_vel(x)]
+        if flag:
+            parts.append(torch.ones_like(x[..., :1]))
+        return torch.cat(parts, dim=-1)
+
+    return gtf
+
+
 DSETS = {
     "pointmaze_medium": {"minari": ("D4RL/pointmaze/medium-v2",)},
     "antmaze_open": {},
