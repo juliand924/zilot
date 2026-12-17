@@ -551,7 +551,7 @@ ENVS = {
             "eval_metric": "${tf:l2_norm}",
             "max_episode_length": 1000,
             "discount": 0.999,
-            "step_size": 0.1,  # TODO: what is the max step size in maze?
+            "step_size": 0.02, 
         },
     },
     "antmaze_open": {
@@ -566,7 +566,7 @@ ENVS = {
             "eval_metric": "${tf:l2_norm}",
             "max_episode_length": 700,
             "discount": 0.9975,
-            "step_size": 0.1,  # TODO: what is the max step size in maze?
+            "step_size": 0.05,
         },
     },
     "antmaze_umaze": {
@@ -581,8 +581,8 @@ ENVS = {
             "eval_metric": "${tf:l2_norm}",
             "max_episode_length": 700,
             "discount": 0.9975,
-            "step_size": 0.1,
-            "horizon": 64,
+            "step_size": 0.05,
+            "horizon": 16,
         },
     },
     "fetch_reach": {
@@ -681,7 +681,7 @@ DSETS = {
     },
     "antmaze_medium": {
         "minari": ("D4RL/antmaze/medium-diverse-v1",),
-        "minari-play": ("D4RL/antmaze/medium-play-v1",),
+        "minari-play": ("D4RL/antmaze/medium-play-v1",),  # hand-picked start/goal cells, scripted walking (much better locomotion)
     },
     "fetch_push": {
         "awgcsl-all": ("FetchPush", "all"),
@@ -708,6 +708,16 @@ DSETS = {
 }
 
 
+def _cli_overridden_keys() -> set[str]:
+    """Top-level config keys that were overridden on the command line (hydra)."""
+    try:
+        from hydra.core.hydra_config import HydraConfig
+
+        return {o.split("=")[0].lstrip("~+").split(".")[0] for o in HydraConfig.get().overrides.task}
+    except Exception:  # not running under hydra (e.g. scripts): no overrides
+        return set()
+
+
 def make_env(cfg, **kwargs) -> gym.Env:
     name = cfg.env
     if name not in ENVS:
@@ -720,6 +730,8 @@ def make_env(cfg, **kwargs) -> gym.Env:
     )
     env_cfg["wrapper"] = partial(env_cfg["wrapper"])
     env = env_cfg["wrapper"](cfg, env)
+    overridden = _cli_overridden_keys()
     for k, v in env_cfg.get("cfg_changes", {}).items():
-        cfg[k] = v
+        if k not in overridden:
+            cfg[k] = v
     return env
