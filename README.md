@@ -49,6 +49,16 @@ Install the requirements
 pip install -r requirements.txt
 pip install -e .
 ```
+#### Running on NixOS
+```
+nix-shell
+python3 -m venv .venv
+source .venv/bin/activate
+pip install --upgrade pip
+pip install torch -r requirements.txt
+pip install -e .
+```
+
 #### Running with ROCm
 
 ```
@@ -68,6 +78,8 @@ Download the contents of the `hard_task_1e6` data from [AWGCSL](https://github.c
 ## W&B
 This codebase makes extensive use of [Weights & Biases](https://wandb.ai) for logging.
 Please create an account and run `wandb login` once to authenticate.
+
+For offline runs without W&B uploads, set `WANDB_MODE=offline`. Datasets are saved under `data/custom/` and model checkpoints under `outputs/models/<model_name>/`, and training can be resumed via `load_tag=latest`.
 
 ## Custom Curious Dataset
 ```
