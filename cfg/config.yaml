@@ -162,8 +162,10 @@ max_episode_length: ???
 step_size: ???
 terminate_when_flipped: false 
 flip_upright_threshold: 0.0
-ant_stabilize: false
+ant_stabilize: true
 ant_stabilize_threshold: 0.5
+slack_per_step: 2.0
+dense_stride: 12
 
 # training
 steps: 1_000_000

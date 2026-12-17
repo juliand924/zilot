@@ -63,13 +63,18 @@ def get_dataset(dset: str | None, cfg, logger: Logger | None = None) -> list[Ten
         dset_args = DSETS[cfg.env][dset]
         return awgcsl_data_util.get_dataset(*dset_args)
     elif data_src == "minari":
-        dset_args = DSETS[cfg.env][dset]
-        # for datasets with flat observations (e.g. D4RL), generate achieved_goal from the obs like for fetch
-        return minari_dataset_util.get_dataset(
-            *dset_args,
-            goal_transform=GOAL_TRANSFORMS.get(cfg.env),
-            obs_transform=OBS_TRANSFORMS.get(cfg.env),
-        )
+        dset_args = DSETS[cfg.env][dset]  # one or more minari dataset names, concatenated
+        tds: list[TensorDict] = []
+        for name in dset_args:
+            # for datasets with flat observations (e.g. D4RL), generate achieved_goal from the obs like for fetch
+            tds.extend(
+                minari_dataset_util.get_dataset(
+                    name,
+                    goal_transform=GOAL_TRANSFORMS.get(cfg.env),
+                    obs_transform=OBS_TRANSFORMS.get(cfg.env),
+                )
+            )
+        return tds
     elif data_src == "custom":
         name = cfg.env + "-" + "-".join(dset.split("-")[1:])
         if logger is None:

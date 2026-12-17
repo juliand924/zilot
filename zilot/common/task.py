@@ -361,10 +361,11 @@ MAZE_TRAJECTORIES = {
             ]
         ),
     },
-    # U map (5x5 cells, size 4, centered at origin): free cells form a ring at x in {-4,0,4}, y in {-4,0,4}
-    # (left column x=-4, bottom row y=-4, right column x=4, top row y=4)
+    # U map (5x5 cells, size 4, centered at origin): free cells are the top row y=4 (x in {-4,0,4}),
+    # the right column x=4 (y in {-4,0,4}) and the bottom row y=-4 (x in {-4,0,4}); the left column is
+    # blocked at y=0 (U_MAZE[2][1] == 1), so the free region is a "C"/bracket shape open to the left
     "antmaze_umaze": {
-        # ring around the U (the free cells form a loop)
+        # closed loop along the free cells: top row -> right column -> bottom row -> back
         "circle": np.array(
             [
                 [-4, 4],
@@ -374,20 +375,24 @@ MAZE_TRAJECTORIES = {
                 [4, -4],
                 [0, -4],
                 [-4, -4],
-                [-4, 0],
-                [-4, 4],
-            ]
-        ),
-        # U shape: top-left -> down the left column -> bottom row -> up the right column -> top-right
-        "path": np.array(
-            [
-                [-4, 4],
-                [-4, 0],
-                [-4, -4],
                 [0, -4],
                 [4, -4],
                 [4, 0],
                 [4, 4],
+                [0, 4],
+                [-4, 4],
+            ]
+        ),
+        # top-left -> top row -> down the right column -> bottom row -> bottom-left
+        "path": np.array(
+            [
+                [-4, 4],
+                [0, 4],
+                [4, 4],
+                [4, 0],
+                [4, -4],
+                [0, -4],
+                [-4, -4],
             ]
         ),
     },
@@ -404,7 +409,7 @@ class MazeCircleTask(TrajectoryTask):
             raise ValueError(f"Invalid trajectory: {trajectory} for env {cfg.env}")
 
         if kind == "dense":
-            stride = 12
+            stride = float(cfg.get("dense_stride", 12))
             ii = np.ceil(cfg.eval_metric(c[:-1], c[1:]) / cfg.step_size / stride).astype(int)
             t = np.concatenate(
                 [
@@ -420,7 +425,7 @@ class MazeCircleTask(TrajectoryTask):
 
         n_steps = cfg.eval_metric(expert_trajectories[0][:-1], expert_trajectories[0][1:]).sum().item() / cfg.step_size
         n_goals = len(expert_trajectories[0])
-        slack_per_step = 2.0
+        slack_per_step = float(cfg.get("slack_per_step", 2.0))
         kwargs.setdefault("steps_per_goal", slack_per_step * n_steps / n_goals)
         super().__init__(cfg, env, expert_trajectories, **kwargs)
 
