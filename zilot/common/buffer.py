@@ -4,6 +4,8 @@ from tensordict import TensorDict, TensorDictBase
 from torchrl.data.replay_buffers import LazyTensorStorage, TensorDictReplayBuffer
 from torchrl.data.replay_buffers.samplers import SliceSampler
 
+from zilot.envs import goal_vel_masked
+
 
 def add_done_masks(r: TensorDict) -> TensorDict:
     """Add `done` and `next_done` masks to the batch.
@@ -20,6 +22,12 @@ def add_done_masks(r: TensorDict) -> TensorDict:
     r["next_done"][:-1] = numerical_equality(achieved_goal[1:].flatten(2), goal[:-1].flatten(2))
     # we can leave the last next_done as 0, as it is not used
     return r
+
+
+def mask_goal_velocity(g: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
+    g = g.clone()
+    g[:, mask, 3:] = 0.0
+    return g
 
 
 class EpisodicTensorDictReplayBuffer(TensorDictReplayBuffer):
@@ -103,6 +111,10 @@ class EpisodicTensorDictReplayBuffer(TensorDictReplayBuffer):
         goal_indices = self._sample_goal_indices(r["index"].flatten())
         r["goal"] = self["achieved_goal"][goal_indices].view(ep_len, batch_size, *self["achieved_goal"].shape[1:])
         assert r["goal"].size() == r["achieved_goal"].size()
+        if goal_vel_masked(self.cfg):
+            mask = torch.rand(batch_size, device=r["goal"].device) < self.cfg.goal_vel_mask_p
+            r["goal"] = mask_goal_velocity(r["goal"], mask)
+            r["achieved_goal"] = mask_goal_velocity(r["achieved_goal"], mask)
         r = add_done_masks(r)
         return r
 

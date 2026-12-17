@@ -77,6 +77,14 @@ optimizer_cfg:
 
 gt_planner_success_threshold: ${goal_success_threshold}
 
+# velocity-aware goals for fetch env
+goal_vel: false        # add cube velocity to the goal
+goal_vel_scale: 0.2    # [s] velocity scale in the goal
+goal_vel_mask_p: 0.0   # prob. to mask the goal velocity in training
+goal_vel_expert: rest  # waypoints at rest: rest (all), last, none
+goal_vel_gate: false   # next goal only once cube speed <= goal_vmax
+goal_vmax: 0.25        # [m/s] max cube speed
+
 planners:
   # baselines
   gt_pi:

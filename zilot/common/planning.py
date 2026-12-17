@@ -9,7 +9,8 @@ import zilot.types as ty
 import zilot.utils.dict_util as du
 from zilot.common.objectives import Objective
 from zilot.common.task import TaskSpec
-from zilot.envs import GOAL_TRANSFORMS
+from zilot.envs import GOAL_TRANSFORMS, augment_goal
+from zilot.envs.gymnasium_robotics import fetch_cube_speed
 from zilot.model import Model
 from zilot.model.util import rollout_fwd
 from zilot.third_party.mbrl.trajectory_opt import TrajectoryOptimizer, make_optimizer
@@ -18,6 +19,7 @@ from zilot.third_party.mbrl.trajectory_opt import TrajectoryOptimizer, make_opti
 class LatentPlanner(abc.ABC):
     compatible_tasks: list[TaskSpec] = []
     _needs: list[str] = []
+    goal_gate: bool = True  # False while the cube is too fast to switch goals
 
     def __init__(self, cfg: Container, model: Model):
         self.cfg = cfg
@@ -105,6 +107,7 @@ class MPC(LatentPlanner):
 
     def plan(self, z: ty.Latent) -> ty.Action:
         self._step_log = {}  # reset step log
+        self.objective.goal_gate = self.goal_gate
         self.objective.step(z)
         a = self.optimizer.optimize(self.objective, callback=self._cb)
         return a[0], self._prepare_stats()
@@ -144,7 +147,7 @@ class Pi(LatentPlanner):
         self.gidx = 0
 
     def plan(self, z: ty.Latent) -> ty.Action:
-        while self.gidx + 1 < len(self.zgs) and self.cls(z, self.zgs[self.gidx]).item():
+        while self.gidx + 1 < len(self.zgs) and self.goal_gate and self.cls(z, self.zgs[self.gidx]).item():
             self.gidx += 1
         zg = self.zgs[self.gidx]
         a = self.model.Pi(z, zg)[0]
@@ -172,13 +175,16 @@ class Planner:
     @torch.inference_mode()
     def reset(self, task: ty.Goal) -> None:
         self.model.reset()
-        ntask = self.model.preproc_goal(task)
+        ntask = self.model.preproc_goal(augment_goal(self.planner.cfg, task))
         zg = self.model.EncG(ntask)
         self.planner.reset(zg)
 
     @torch.inference_mode()
     def plan(self, obs: dict[str, ty.Obs]) -> ty.Action:
         obs = obs["observation"]
+        cfg = self.planner.cfg
+        if cfg.get("goal_vel_gate", False):
+            self.planner.goal_gate = fetch_cube_speed(obs).item() <= cfg.goal_vmax
         device_in = obs.device
         nobs = self.model.preproc_obs(obs)
         z = self.model.Enc(nobs)
@@ -207,6 +213,7 @@ class GTPi:
     @torch.inference_mode()
     def reset(self, task: ty.Goal) -> None:
         self.goals = task
+        self.model_goals = augment_goal(self.cfg, task)
         self.goal_idx = 0
 
     def gt_cls(self, g1, g2):
@@ -218,12 +225,10 @@ class GTPi:
         obs = obs["observation"]
         while self.goal_idx + 1 < len(self.goals) and self.gt_cls(obs_as_goal, self.goals[self.goal_idx]):
             self.goal_idx += 1
-        goal = self.goals[self.goal_idx]
         device_in = obs.device
         nobs = self.model.preproc_obs(obs)
-        ngoal = self.model.preproc_goal(goal)
         z = self.model.Enc(nobs)
-        zg = self.model.EncG(ngoal)
+        zg = self.model.EncG(self.model.preproc_goal(self.model_goals[self.goal_idx]))
         x = self.model.Pi(z, zg)[0]
         x = self.model.postproc_action(x)
         return x.to(device_in), dict()
@@ -249,6 +254,7 @@ class GTMPC:
     @torch.inference_mode()
     def reset(self, task: ty.Goal) -> None:
         self.goals = task
+        self.model_goals = augment_goal(self.cfg, task)
         self.goal_idx = 0
         self.optimizer.reset()
         self.model.reset()
@@ -267,7 +273,7 @@ class GTMPC:
         nobs = self.model.preproc_obs(obs)
         ngoal = self.model.preproc_goal(goal)
         z = self.model.Enc(nobs)
-        zg = self.model.EncG(ngoal)
+        zg = self.model.EncG(self.model.preproc_goal(self.model_goals[self.goal_idx]))
 
         def objective(a):
             zs = rollout_fwd(self.model.Fwd, z.clone(), a)

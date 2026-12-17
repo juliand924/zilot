@@ -10,7 +10,8 @@ import torch
 from omegaconf import Container, DictConfig
 
 import zilot.types as ty
-from zilot.envs import Env
+from zilot.envs import Env, vel_metrics_on
+from zilot.envs.gymnasium_robotics import fetch_cube_speed
 from zilot.utils.color_util import GOAL_COLOR
 from zilot.utils.lis_util import lis_update
 
@@ -82,6 +83,10 @@ class GoalTask(Task):
             "last": success,
             "gidx": int(success),
         }
+        if vel_metrics_on(self.cfg):
+            speed = fetch_cube_speed(obs["observation"]).item()
+            info["metrics"]["goal_frac_vel"] = float(success and speed <= self.cfg.goal_vmax)
+            info["metrics"]["cube_speed"] = speed
         return obs, reward, terminated, done, info
 
 
@@ -122,6 +127,7 @@ class TrajectoryTask(Task):
         self.agent_history = [obs0["achieved_goal"].clone()]
         self.ep_len = 0
         self.lis_dp = []
+        self.lis_dp_vel = []
         return obs0, info
 
     def step(self, action):
@@ -143,6 +149,13 @@ class TrajectoryTask(Task):
         stats["goal_frac"] = n_goals / self.expert_traj.size(0)
         stats["last"] = achieved_this_step_mask[-1].item()
         stats["gidx"] = achieved_this_step[-1].item() if achieved_this_step.numel() > 0 else -1
+        if vel_metrics_on(self.cfg):
+            speed = fetch_cube_speed(obs["observation"]).item()
+            if speed <= self.cfg.goal_vmax:
+                for gid in achieved_this_step:
+                    self.lis_dp_vel = lis_update(gid.item(), self.lis_dp_vel)
+            stats["goal_frac_vel"] = len(self.lis_dp_vel) / self.expert_traj.size(0)
+            stats["cube_speed"] = speed
         stats.update(self._compute_stats())
         info["metrics"] = stats
         done = self.ep_len >= self.steps_per_goal * self.expert_traj.size(0)

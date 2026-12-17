@@ -14,7 +14,7 @@ import zilot.utils.dict_util as du
 import zilot.utils.stat_util as su
 from zilot.common.planning import Planner, make_planner_from_model
 from zilot.common.task import Task, make_task_from_env
-from zilot.envs import Env
+from zilot.envs import Env, vel_metrics_on
 from zilot.model import Model
 from zilot.utils.collector_util import EpCollector, collect, zarr_to_dict
 from zilot.utils.img_util import cat_videos
@@ -138,6 +138,9 @@ def evaluate(cfg: Container, model: Model, env: Env, log_all: bool = False, step
         del planner
 
         metrics = zarr_to_dict(path)
+        vel_aggs = {}
+        if vel_metrics_on(cfg):
+            vel_aggs = dict(goal_frac_vel=su.Agg("max", "goal_frac_vel"), cube_speed=su.Agg("mean", "cube_speed"))
         metrics = {
             k: su.aggregate(
                 d,
@@ -148,6 +151,7 @@ def evaluate(cfg: Container, model: Model, env: Env, log_all: bool = False, step
                 goal_frac=su.Agg("max", "goal_frac"),
                 ep_reward=su.Agg("sum", "reward"),
                 video=su.Agg("stack", "render"),
+                **vel_aggs,
                 # plan=su.Agg(render_plans, "plan"),
             )
             for k, d in metrics.items()
@@ -162,6 +166,7 @@ def evaluate(cfg: Container, model: Model, env: Env, log_all: bool = False, step
             goal_frac=su.Agg("mean", "goal_frac"),
             ep_reward=su.Agg("mean", "ep_reward"),
             video=su.Agg("cat", "video"),
+            **{k: su.Agg("mean", k) for k in vel_aggs},
             # plan=su.Agg(_cat_vids, ("plan", "video")),
         )
 
@@ -189,18 +194,17 @@ def evaluate(cfg: Container, model: Model, env: Env, log_all: bool = False, step
 
     fd, table = tempfile.mkstemp(suffix=".csv", dir=scratch_dir)
     os.close(fd)
+    cols = ["sr", "last", "W1", "gidx", "goal_frac", "ep_reward"]
+    if vel_metrics_on(cfg):
+        cols.append("goal_frac_vel")
+    if is_multi_eval:
+        rows = [(t, p, m) for t, d in results.items() for p, m in d.items()]
+    else:
+        rows = [(cfg.task, cfg.planner, results)]
     with open(table, "w") as f:
-        f.write("env,task,planner,seed,sr,last,W1,gidx,goal_frac,ep_reward\n")
-        if is_multi_eval:
-            for t, d in results.items():
-                for p, m in d.items():
-                    f.write(
-                        f"{cfg.env},{t},{p},{cfg.seed},{m['sr']},{m['last']},{m['W1']},{m['gidx']},{m['goal_frac']},{m['ep_reward']}\n"  # noqa
-                    )
-        else:
-            f.write(
-                f"{cfg.env},{cfg.task},{cfg.planner},{cfg.seed},{results['sr']},{results['last']},{results['W1']},{results['gidx']},{results['goal_frac']},{results['ep_reward']}\n"  # noqa
-            )
+        f.write(",".join(["env", "task", "planner", "seed"] + cols) + "\n")
+        for t, p, m in rows:
+            f.write(",".join(f"{x}" for x in [cfg.env, t, p, cfg.seed] + [m[c] for c in cols]) + "\n")
     table_name = "eval_table" + (f"_{step}" if step is not None else "")
     art = wandb.Artifact(name=table_name, type="eval_table")
     art.add_file(table)
